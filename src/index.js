@@ -52,7 +52,7 @@ export function help(env) {
   return [
     "🏕 캠핑 바람 예보",
     "",
-    "/wind  울주해양레포츠센터 오늘부터 3일",
+    "/wind  울주해양레포츠센터 오늘부터 7일",
     "/wind 12-20  그날 하루",
     "/wind 12-20 12-21  그 기간",
     "/wind 35.55,129.05 12-20  다른 곳 (지도에서 복사한 좌표)",
@@ -83,7 +83,7 @@ export function parseWind(text, env, today) {
     if (!place) return { error: `캠핑장을 못 찾았어요. 저장된 곳: ${list.map((p) => p.name).join(", ")}\n다른 곳은 좌표로: /wind 35.55,129.05` };
   }
   place ??= list[0];
-  let from = today, to = addDays(today, 2);
+  let from = today, to = addDays(today, 6);
   if (tokens.length) {
     from = parseDate(tokens[0], today);
     to = tokens[1] ? parseDate(tokens[1], from ?? today) : from;
@@ -96,6 +96,14 @@ export function parseWind(text, env, today) {
   if (daysBetween(today, to) >= MAX_FORECAST_DAYS) to = addDays(today, MAX_FORECAST_DAYS - 1);
   return { place, from, to };
 }
+
+// 텔레그램에서 "/" 를 누르면 뜨는 명령 목록과 예시
+export const COMMANDS = [
+  { command: "wind", description: "울주 오늘부터 7일 · 예) /wind 12-20 12-21 · /wind 35.55,129.05 12-20" },
+  { command: "places", description: "저장된 캠핑장 보기" },
+  { command: "help", description: "사용법과 예시" },
+];
+export const registerCommands = (env) => telegram(env, "setMyCommands", { commands: COMMANDS });
 
 export async function telegram(env, method, body) {
   const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, {
@@ -122,6 +130,7 @@ export async function handleUpdate(update, env, now = Date.now()) {
     return;
   }
   if (chatId !== String(env.ALLOWED_CHAT_ID)) return; // 다른 사람은 무시
+  if (cmd === "/start") await registerCommands(env).catch(() => {});
   const today = kst(now).date;
   try {
     if (cmd === "/wind") {
@@ -163,7 +172,8 @@ export default {
         secret_token: env.WEBHOOK_SECRET,
         allowed_updates: ["message"],
       });
-      return new Response(JSON.stringify(result), { headers: { "content-type": "application/json" } });
+      const commands = await registerCommands(env);
+      return new Response(JSON.stringify({ ...result, commands_ok: commands.ok }), { headers: { "content-type": "application/json" } });
     }
 
     return new Response("camping-wind-bot is running");

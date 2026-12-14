@@ -51,7 +51,7 @@ test("/wind 인자 해석", () => {
   const t = "2026-12-14";
   assert.deepEqual(
     (({ place, from, to }) => [place.name, from, to])(parseWind("/wind", ENV, t)),
-    ["울주해양레포츠센터", "2026-12-14", "2026-12-16"],
+    ["울주해양레포츠센터", "2026-12-14", "2026-12-20"],
   );
   assert.deepEqual((({ from, to }) => [from, to])(parseWind("/wind 12-20", ENV, t)), ["2026-12-20", "2026-12-20"]);
   assert.deepEqual((({ place, from, to }) => [place.name, from, to])(parseWind("/wind 울주 12-20 12-21", ENV, t)), ["울주해양레포츠센터", "2026-12-20", "2026-12-21"]);
@@ -74,10 +74,10 @@ test("보고서: 6계급 이상이면 위험 표시", () => {
 });
 
 test("텔레그램: /wind 에 바로 답하고, 위험이면 경고, Windy 버튼", async () => {
-  const f = fake({ "2026-12-15": 11.5 });
+  const f = fake({ "2026-12-15": 11.5, "2026-12-20": 6 });
   await say("/wind");
   const m = f.sent.at(-1).body;
-  assert.match(m.text, /12\/14\(월\) ~ 12\/16\(수\)/);
+  assert.match(m.text, /12\/14\(월\) ~ 12\/20\(일\)/);
   assert.match(m.text, /⚠️ 위험: 최대 6계급/);
   const todayPart = m.text.split("12/14(월) 최고")[1].split("12/15")[0];
   assert.doesNotMatch(todayPart, /새벽|오전/); // 오늘 지난 시간은 빼고
@@ -86,7 +86,7 @@ test("텔레그램: /wind 에 바로 답하고, 위험이면 경고, Windy 버�
   const u = new URL(f.calls[0]);
   assert.equal(u.searchParams.get("wind_speed_unit"), "ms");
   assert.equal(u.searchParams.get("timezone"), "Asia/Seoul");
-  assert.equal(u.searchParams.get("forecast_days"), "3");
+  assert.equal(u.searchParams.get("forecast_days"), "7");
 
   await say("/wind 12-20");
   assert.match(f.sent.at(-1).body.text, /✅ 위험 기준\(6계급\) 아래/);
@@ -121,7 +121,13 @@ test("Worker: 웹훅 비밀값 확인과 /setup", async () => {
   assert.match(f.sent.at(-1).body.text, /울주해양레포츠센터/);
   assert.equal((await worker.fetch(new Request("https://x.workers.dev/setup?key=nope"), ENV)).status, 403);
   await worker.fetch(new Request("https://x.workers.dev/setup?key=s3cret"), ENV);
-  const hook = f.sent.at(-1);
-  assert.equal(hook.method, "setWebhook");
+  const hook = f.sent.find((x) => x.method === "setWebhook");
+  const cmds = f.sent.at(-1);
+  assert.equal(cmds.method, "setMyCommands");
+  assert.deepEqual(cmds.body.commands.map((c) => c.command), ["wind", "places", "help"]);
+  assert.ok(cmds.body.commands.every((c) => c.description.length <= 256));
+  f.sent.length = 0;
+  await say("/start");
+  assert.deepEqual(f.sent.map((x) => x.method), ["setMyCommands", "sendMessage"]);
   assert.equal(hook.body.url, "https://x.workers.dev/webhook");
 });

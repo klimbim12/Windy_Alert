@@ -118,16 +118,26 @@ test("Worker: 웹훅 비밀값 확인과 /setup", async () => {
     ENV,
   );
   assert.equal(ok.status, 200);
+  assert.deepEqual(f.sent.map((x) => x.method), ["setMyCommands", "sendMessage"]); // 첫 요청 때 메뉴 자동 등록
   assert.match(f.sent.at(-1).body.text, /울주해양레포츠센터/);
   assert.equal((await worker.fetch(new Request("https://x.workers.dev/setup?key=nope"), ENV)).status, 403);
   await worker.fetch(new Request("https://x.workers.dev/setup?key=s3cret"), ENV);
   const hook = f.sent.find((x) => x.method === "setWebhook");
   const cmds = f.sent.at(-1);
   assert.equal(cmds.method, "setMyCommands");
-  assert.deepEqual(cmds.body.commands.map((c) => c.command), ["wind", "places", "help"]);
   assert.ok(cmds.body.commands.every((c) => c.description.length <= 256));
-  f.sent.length = 0;
-  await say("/start");
-  assert.deepEqual(f.sent.map((x) => x.method), ["setMyCommands", "sendMessage"]);
+  assert.deepEqual(cmds.body.commands.map((c) => c.command), ["wind", "marine", "weekend", "places", "help"]);
   assert.equal(hook.body.url, "https://x.workers.dev/webhook");
+});
+
+test("/marine, /weekend 바로가기", async () => {
+  const { weekend } = await import("../src/index.js");
+  assert.deepEqual(weekend("2026-12-14"), { from: "2026-12-19", to: "2026-12-20" }); // 월
+  assert.deepEqual(weekend("2026-12-19"), { from: "2026-12-19", to: "2026-12-20" }); // 토
+  assert.deepEqual(weekend("2026-12-20"), { from: "2026-12-20", to: "2026-12-20" }); // 일
+  const f = fake({});
+  await say("/weekend");
+  assert.match(f.sent.at(-1).body.text, /울주해양레포츠센터[\s\S]*12\/19\(토\) ~ 12\/20\(일\)/);
+  await say("/marine");
+  assert.match(f.sent.at(-1).body.text, /12\/14\(월\) ~ 12\/20\(일\)/);
 });

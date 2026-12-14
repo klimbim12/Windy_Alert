@@ -47,6 +47,14 @@ export function findPlace(list, q) {
   return list.find((p) => p.name.replace(/\s/g, "") === s) ?? list.find((p) => p.name.replace(/\s/g, "").includes(s));
 }
 
+// 이번 주말: 오늘이 토·일이면 이번 토~일, 아니면 다가오는 토~일
+export function weekend(today) {
+  const dow = new Date(today + "T00:00:00Z").getUTCDay(); // 0=일
+  if (dow === 0) return { from: today, to: today };
+  const sat = addDays(today, 6 - dow);
+  return { from: sat, to: addDays(sat, 1) };
+}
+
 export function help(env) {
   const lv = Number(env.DANGER_LEVEL) || 6;
   return [
@@ -56,6 +64,8 @@ export function help(env) {
     "/wind 12-20  그날 하루",
     "/wind 12-20 12-21  그 기간",
     "/wind 35.55,129.05 12-20  다른 곳 (지도에서 복사한 좌표)",
+    "/marine  울주해양레포츠센터 7일",
+    "/weekend  이번 주말(토·일)",
     "/places  저장된 캠핑장",
     "",
     `풍력 ${lv}계급(${BEAUFORT[lv].name}, ${BEAUFORT[lv].min}m/s) 이상이면 위험으로 표시해요.`,
@@ -99,7 +109,9 @@ export function parseWind(text, env, today) {
 
 // 텔레그램에서 "/" 를 누르면 뜨는 명령 목록과 예시
 export const COMMANDS = [
-  { command: "wind", description: "울주 오늘부터 7일 · 예) /wind 12-20 12-21 · /wind 35.55,129.05 12-20" },
+  { command: "wind", description: "울주 7일 바람 · 예) /wind 12-20 12-21 · /wind 35.55,129.05 12-20" },
+  { command: "marine", description: "울주해양레포츠센터 7일 바람 예보" },
+  { command: "weekend", description: "울주해양레포츠센터 이번 주말(토·일) 바람" },
   { command: "places", description: "저장된 캠핑장 보기" },
   { command: "help", description: "사용법과 예시" },
 ];
@@ -130,11 +142,16 @@ export async function handleUpdate(update, env, now = Date.now()) {
     return;
   }
   if (chatId !== String(env.ALLOWED_CHAT_ID)) return; // 다른 사람은 무시
-  if (cmd === "/start") await registerCommands(env).catch(() => {});
   const today = kst(now).date;
   try {
-    if (cmd === "/wind") {
-      const q = parseWind(msg.text, env, today);
+    let text = msg.text;
+    if (cmd === "/marine") text = "/wind 울주해양레포츠센터";
+    if (cmd === "/weekend") {
+      const { from, to } = weekend(today);
+      text = `/wind 울주해양레포츠센터 ${from} ${to}`;
+    }
+    if (["/wind", "/marine", "/weekend"].includes(cmd)) {
+      const q = parseWind(text, env, today);
       if (q.error) return send(env, chatId, q.error);
       const days = daysBetween(today, q.to) + 1;
       const rows = await fetchForecast(q.place.lat, q.place.lon, days);
@@ -150,6 +167,8 @@ export async function handleUpdate(update, env, now = Date.now()) {
   }
 }
 
+let commandsRegistered = false;
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -157,6 +176,11 @@ export default {
     if (url.pathname === "/webhook" && request.method === "POST") {
       if (!env.WEBHOOK_SECRET || request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.WEBHOOK_SECRET) {
         return new Response("forbidden", { status: 403 });
+      }
+      // "/" 명령 메뉴를 자동으로 등록 (Worker가 새로 뜰 때 한 번)
+      if (!commandsRegistered) {
+        const r = await registerCommands(env).catch(() => ({ ok: false }));
+        commandsRegistered = !!r.ok;
       }
       await handleUpdate(await request.json(), env);
       return new Response("ok");

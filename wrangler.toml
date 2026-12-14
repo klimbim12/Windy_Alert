@@ -1,0 +1,13 @@
+name = "windy-alert"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# 이 풍력계급 이상이면 위험으로 표시합니다 (6 = 된바람, 10.8m/s).
+DANGER_LEVEL = "6"
+# 캠핑장을 더 넣고 싶으면 아래 줄 맨 앞의 # 을 지우고 이름·좌표를 바꿔 주세요.
+# 울주해양레포츠센터는 따로 적지 않아도 들어 있어요.
+# PLACES = '[{"name":"간월재","lat":35.55,"lon":129.05}]'
+
+# 비밀값 3개는 Cloudflare 대시보드(Settings → Variables and Secrets)에 넣습니다. 이 파일에 적지 마세요.
+#   TELEGRAM_BOT_TOKEN, WEBHOOK_SECRET, ALLOWED_CHAT_ID

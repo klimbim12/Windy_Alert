@@ -3,7 +3,9 @@
 import { BEAUFORT, MAX_FORECAST_DAYS, fetchForecast, formatReport, windyUrl } from "./wind.js";
 
 export const DEFAULT_PLACES = [
-  // 진하해수욕장 옆 울주해양레포츠센터 부근 좌표
+  // 첫 번째가 기본 위치입니다 (부산시청 부근)
+  { name: "부산광역시", lat: 35.1796, lon: 129.0756 },
+  // 진하해수욕장 옆 울주해양레포츠센터 부근 좌표 (/marine)
   { name: "울주해양레포츠센터", lat: 35.3836, lon: 129.3462 },
 ];
 const DAY = 86400000;
@@ -60,12 +62,12 @@ export function help(env) {
   return [
     "🏕 캠핑 바람 예보",
     "",
-    "/wind  울주해양레포츠센터 오늘부터 7일",
+    "/wind  부산 오늘부터 7일",
     "/wind 12-20  그날 하루",
     "/wind 12-20 12-21  그 기간",
     "/wind 35.55,129.05 12-20  다른 곳 (지도에서 복사한 좌표)",
     "/marine  울주해양레포츠센터 7일",
-    "/weekend  이번 주말(토·일)",
+    "/weekend  부산 이번 주말(토·일), /weekend 울주 처럼 장소도 가능",
     "/places  저장된 캠핑장",
     "",
     `풍력 ${lv}계급(${BEAUFORT[lv].name}, ${BEAUFORT[lv].min}m/s) 이상이면 위험으로 표시해요.`,
@@ -109,9 +111,9 @@ export function parseWind(text, env, today) {
 
 // 텔레그램에서 "/" 를 누르면 뜨는 명령 목록과 예시
 export const COMMANDS = [
-  { command: "wind", description: "울주 7일 바람 · 예) /wind 12-20 12-21 · /wind 35.55,129.05 12-20" },
+  { command: "wind", description: "부산 7일 바람 · 예) /wind 12-20 · /wind 울주 12-20 12-21" },
   { command: "marine", description: "울주해양레포츠센터 7일 바람 예보" },
-  { command: "weekend", description: "울주해양레포츠센터 이번 주말(토·일) 바람" },
+  { command: "weekend", description: "부산 이번 주말(토·일) 바람 · 예) /weekend 울주" },
   { command: "places", description: "저장된 캠핑장 보기" },
   { command: "help", description: "사용법과 예시" },
 ];
@@ -148,7 +150,8 @@ export async function handleUpdate(update, env, now = Date.now()) {
     if (cmd === "/marine") text = "/wind 울주해양레포츠센터";
     if (cmd === "/weekend") {
       const { from, to } = weekend(today);
-      text = `/wind 울주해양레포츠센터 ${from} ${to}`;
+      const where = msg.text.trim().split(/\s+/).slice(1).join(" ");
+      text = `/wind ${where} ${from} ${to}`;
     }
     if (["/wind", "/marine", "/weekend"].includes(cmd)) {
       const q = parseWind(text, env, today);

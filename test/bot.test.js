@@ -51,7 +51,7 @@ test("/wind 인자 해석", () => {
   const t = "2026-12-14";
   assert.deepEqual(
     (({ place, from, to }) => [place.name, from, to])(parseWind("/wind", ENV, t)),
-    ["울주해양레포츠센터", "2026-12-14", "2026-12-20"],
+    ["부산광역시", "2026-12-14", "2026-12-20"],
   );
   assert.deepEqual((({ from, to }) => [from, to])(parseWind("/wind 12-20", ENV, t)), ["2026-12-20", "2026-12-20"]);
   assert.deepEqual((({ place, from, to }) => [place.name, from, to])(parseWind("/wind 울주 12-20 12-21", ENV, t)), ["울주해양레포츠센터", "2026-12-20", "2026-12-21"]);
@@ -82,7 +82,7 @@ test("텔레그램: /wind 에 바로 답하고, 위험이면 경고, Windy 버�
   const todayPart = m.text.split("12/14(월) 최고")[1].split("12/15")[0];
   assert.doesNotMatch(todayPart, /새벽|오전/); // 오늘 지난 시간은 빼고
   assert.match(todayPart, /오후/);
-  assert.equal(m.reply_markup.inline_keyboard[0][0].url, "https://www.windy.com/?35.3836,129.3462,11");
+  assert.equal(m.reply_markup.inline_keyboard[0][0].url, "https://www.windy.com/?35.1796,129.0756,11");
   const u = new URL(f.calls[0]);
   assert.equal(u.searchParams.get("wind_speed_unit"), "ms");
   assert.equal(u.searchParams.get("timezone"), "Asia/Seoul");
@@ -137,7 +137,9 @@ test("/marine, /weekend 바로가기", async () => {
   assert.deepEqual(weekend("2026-12-20"), { from: "2026-12-20", to: "2026-12-20" }); // 일
   const f = fake({});
   await say("/weekend");
+  assert.match(f.sent.at(-1).body.text, /부산광역시[\s\S]*12\/19\(토\) ~ 12\/20\(일\)/);
+  await say("/weekend 울주");
   assert.match(f.sent.at(-1).body.text, /울주해양레포츠센터[\s\S]*12\/19\(토\) ~ 12\/20\(일\)/);
   await say("/marine");
-  assert.match(f.sent.at(-1).body.text, /12\/14\(월\) ~ 12\/20\(일\)/);
+  assert.match(f.sent.at(-1).body.text, /울주해양레포츠센터[\s\S]*12\/14\(월\) ~ 12\/20\(일\)/);
 });
